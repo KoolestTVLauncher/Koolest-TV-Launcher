@@ -1378,6 +1378,11 @@ class MainActivity : Activity() {
                 renderSettings(PER_APP_ROW)
             },
             Triple(s(R.string.smooth_volume), toggle(prefs.getBoolean("smooth_volume", false))) { toggleSmoothVolume() },
+            Triple(s(R.string.compact_apps_row), toggle(prefs.getBoolean("compact_apps_row", false))) {
+                prefs.edit().putBoolean("compact_apps_row", !prefs.getBoolean("compact_apps_row", false)).apply()
+                renderApps()
+                renderSettings(COMPACT_APPS_ROW)
+            },
         )
         val (name, _, picks) = SETTINGS_GROUPS.first { focus in it.third }
         showPage(s(name), picks.map { rows[it] }, picks.indexOf(focus), back = { settingsHome(SETTINGS_GROUPS.indexOfFirst { it.first == name }) })
@@ -1908,7 +1913,9 @@ class MainActivity : Activity() {
         val takeFocus = currentFocus == null || currentFocus?.parent === appRow || currentFocus?.parent === consoleRow ||
             !navigated && settingsScrim.visibility != View.VISIBLE && allApps.visibility != View.VISIBLE
         buildRail() // its pinned apps may have just loaded or changed
-        val gap = dp(ITEM_GAP) // as cards: tiles are card-sized, so app rows line up with card rows
+        val compact = prefs.getBoolean("compact_apps_row", false)
+        val compactGap = dp(12)
+        val compactWidth = ((resources.displayMetrics.widthPixels - dp(140) - compactGap * 7) / 8).coerceAtLeast(dp(84))
         val shown = sortedApps().filter { it.pkg !in rowHiddenSet() }
         val off = rowsOff()
         for ((row, list) in listOf(
@@ -1916,9 +1923,12 @@ class MainActivity : Activity() {
             appRow to shown.filter { !it.pkg.startsWith(HDMI) && "apps" !in off },
         )) {
             row.removeAllViews()
+            val useCompact = compact && row === appRow
+            val width = if (useCompact) compactWidth else dp(200)
+            val gap = if (useCompact) compactGap else dp(ITEM_GAP)
             list.forEachIndexed { i, a ->
-                row.addView(appTile(a, dp(200), labeled = rowNames() == "always").apply { id = View.generateViewId() },
-                    LinearLayout.LayoutParams(dp(200), WRAP_CONTENT).apply { if (i > 0) marginStart = gap })
+                row.addView(appTile(a, width, labeled = rowNames() == "always").apply { id = View.generateViewId() },
+                    LinearLayout.LayoutParams(width, WRAP_CONTENT).apply { if (i > 0) marginStart = gap })
             }
             rowOf(row)!!.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
         }
@@ -4346,7 +4356,7 @@ class MainActivity : Activity() {
         /** Settings groups: name, a hint of what's in it, and its settings (positions in renderSettings' list) in show order. */
         val SETTINGS_GROUPS = listOf(
             Triple(R.string.look, R.string.look_hint, listOf(LANG_ROW, 1, 2, 3, 4, 5)),
-            Triple(R.string.home_screen, R.string.home_screen_hint, listOf(ROWS_ROW, 0, 22, HOME_MUSIC_ROW, BAR_DATES_ROW, 6, 7, 8, 9)),
+            Triple(R.string.home_screen, R.string.home_screen_hint, listOf(ROWS_ROW, 0, 22, HOME_MUSIC_ROW, BAR_DATES_ROW, 6, 7, COMPACT_APPS_ROW, 8, 9)),
             Triple(R.string.row_continue, R.string.continue_hint, listOf(PER_APP_ROW, 11, 10)),
             Triple(R.string.weather, R.string.weather_hint, listOf(12, 13, 14)),
             Triple(R.string.screensaver, R.string.screensaver_hint, listOf(15, DATES_ROW, MUSIC_ROW, 16, START_ROW, SLEEP_ROW, 17)),
@@ -4359,6 +4369,7 @@ class MainActivity : Activity() {
         const val REMOTE_ROW = 33
         const val PER_APP_ROW = 34
         const val SMOOTH_VOLUME_ROW = 35
+        const val COMPACT_APPS_ROW = 36
         const val ABOUT_ROW = 100 // never an index into renderSettings' list: settingsHome opens about() instead
         /** Each language by its own name; "" (the TV's language) is added in front where they're listed. */
         val LANGUAGES = linkedMapOf("en" to "English", "fr" to "Français", "fa" to "فارسی")
