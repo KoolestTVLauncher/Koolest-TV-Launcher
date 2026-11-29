@@ -6,8 +6,7 @@ import android.util.AttributeSet
 import android.widget.HorizontalScrollView
 
 /**
- * A home row's track. It never scrolls by itself: MainActivity glides it so the focused item sits at the
- * content edge (30nama). It runs the full screen width, so items before it still show under the menu, and its
+ * A home row's track. It never scrolls by itself: MainActivity glides it to keep focus visible. It runs the full screen width, so items before it still show under the menu, and its
  * padding leaves room for focus lifts and rings. It clips at its edges, so Android can skip the cards that are
  * off screen instead of drawing every card of every row each frame.
  */

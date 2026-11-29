@@ -3747,7 +3747,7 @@ class MainActivity : Activity() {
     }
     // ---------- rows, menu and billboard (the 30nama home layout) ----------
     // The rows stack scrolls so the focused row's title sits at y 640 px, the rows above fading out, and
-    // each track glides so its focused item sits at the content edge. Above them the billboard names
+    // each track glides as needed to reveal its focused item. Above them the billboard names
     // what's focused; a card's picture, once focus rests on it, fades in behind everything.
 
     /** One home row: its name over a sideways strip of tiles or cards. Hidden until it has something; returns the strip. */
@@ -3815,17 +3815,14 @@ class MainActivity : Activity() {
             // Moving to another row: the one left slides back to its start, where focus will land on return.
             rowOf(lastRowItem)?.takeIf { it !== row }?.let { left ->
                 val track = (left as ViewGroup).getChildAt(1) as ViewGroup
-                ObjectAnimator.ofInt(track, "scrollX", if (rtl) trackEnd(track) else 0).apply {
-                    setAutoCancel(true)
-                    duration = 320
-                    interpolator = EMPH
-                }.start()
+                glideTrack(track, if (rtl) trackEnd(track) else 0)
             }
             lastRowItem = v
             rowStack.post { // posted: a row just shown has no position yet
+                val focused = v?.takeIf { it === currentFocus && it.isAttachedToWindow } ?: return@post
                 glideRows(row)
-                glideStrip(v!!)
-                val item = itemOf(v)
+                glideStrip(focused)
+                val item = itemOf(focused)
                 (item.parent as? ViewGroup)?.let { loadNear(it, it.indexOfChild(item)) }
             }
         }
@@ -3849,18 +3846,29 @@ class MainActivity : Activity() {
     private fun trackEnd(track: ViewGroup) =
         (track.getChildAt(0).width - (track.width - track.paddingLeft - track.paddingRight)).coerceAtLeast(0)
 
-    /** Slides [v]'s track so its item sits at the content edge (clamped at the track's end). */
+    /** Keep the focused item visible with room for its scale and focus ring. */
     private fun glideStrip(v: View) {
         val item = itemOf(v)
-        val strip = item.parent as View
+        val strip = item.parent as ViewGroup
         val track = strip.parent as ViewGroup
-        // Right to left the edge is the item's right side, 92 in from the screen's right.
-        val to = if (rtl) strip.left + item.right + strip.paddingRight + track.paddingRight - track.width else item.left - strip.paddingLeft
-        ObjectAnimator.ofInt(track, "scrollX", to.coerceIn(0, trackEnd(track))).apply {
-            setAutoCancel(true)
+        val first = strip.left + item.left - track.paddingLeft - strip.paddingLeft
+        val last = strip.left + item.right - track.width + track.paddingRight + strip.paddingRight
+        val to = if (last <= first) track.scrollX.coerceIn(last, first) else if (rtl) last else first
+        glideTrack(track, to.coerceIn(0, trackEnd(track)))
+    }
+
+    private fun glideTrack(track: ViewGroup, to: Int) {
+        val previous = track.getTag(R.id.track_motion) as? ObjectAnimator
+        if (previous?.isStarted == true && track.getTag(R.id.track_target) == to) return
+        previous?.cancel()
+        if (track.scrollX == to) return
+        val animation = ObjectAnimator.ofInt(track, "scrollX", to).apply {
             duration = 320
             interpolator = EMPH
-        }.start()
+        }
+        track.setTag(R.id.track_motion, animation)
+        track.setTag(R.id.track_target, to)
+        animation.start()
     }
 
     /**
