@@ -1378,6 +1378,8 @@ class MainActivity : Activity() {
                 renderSettings(PER_APP_ROW)
             },
             Triple(s(R.string.smooth_volume), toggle(prefs.getBoolean("smooth_volume", false))) { toggleSmoothVolume() },
+            Triple(s(R.string.youtube_player), youtubePlayers().firstOrNull { it.pkg == youtubePlayer() }?.label
+                ?: s(R.string.youtube_player_publisher)) { pickYoutubePlayer() },
         )
         val (name, _, picks) = SETTINGS_GROUPS.first { focus in it.third }
         showPage(s(name), picks.map { rows[it] }, picks.indexOf(focus), back = { settingsHome(SETTINGS_GROUPS.indexOfFirst { it.first == name }) })
@@ -1403,6 +1405,30 @@ class MainActivity : Activity() {
             page(getString(R.string.smooth_volume_keep_off)) { renderSettings(SMOOTH_VOLUME_ROW) },
             page(getString(R.string.smooth_volume_turn_on)) { set(true) },
         ), top = warn) { renderSettings(SMOOTH_VOLUME_ROW) }
+    }
+
+    private fun youtubePlayer() = prefs.getString("youtube_player", "").orEmpty()
+
+    private fun youtubePlayers(): List<App> {
+        val video = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=00000000000"))
+        val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")).addCategory(Intent.CATEGORY_BROWSABLE)
+        val webPackages = packageManager.queryIntentActivities(web, PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.packageName }.toSet()
+        return apps.filter {
+            it.pkg !in webPackages &&
+                packageManager.resolveActivity(Intent(video).setPackage(it.pkg), PackageManager.MATCH_DEFAULT_ONLY) != null
+        }.sortedBy { it.label.lowercase() }
+    }
+
+    private fun pickYoutubePlayer() {
+        val chosen = youtubePlayer()
+        val players = listOf("" to getString(R.string.youtube_player_publisher)) + youtubePlayers().map { it.pkg to it.label }
+        showPage(getString(R.string.youtube_player), players.map { (pkg, name) ->
+            page(name, if (pkg == chosen) CHOSEN else "") {
+                prefs.edit().putString("youtube_player", pkg).apply()
+                renderSettings(YOUTUBE_PLAYER_ROW)
+            }
+        }, players.indexOfFirst { it.first == chosen }.coerceAtLeast(0)) { renderSettings(YOUTUBE_PLAYER_ROW) }
     }
 
     /** "" follows the TV's language. Any change rebuilds the screen in the new one, like the theme. */
@@ -4206,10 +4232,31 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             null
         }
+        if (card != null && openInYoutubePlayer(card.data)) return
         if (card == null || !tryStart(card, zoomFromFocus())) {
             p.pkg?.let { packageManager.getLeanbackLaunchIntentForPackage(it) ?: packageManager.getLaunchIntentForPackage(it) }
                 ?.let { tryStart(it, zoomFromFocus()) }
         }
+    }
+
+    private fun openInYoutubePlayer(uri: Uri?): Boolean {
+        val player = youtubePlayer()
+        if (player.isBlank() || uri == null || !uri.isHierarchical || uri.scheme !in setOf("https", "http")) return false
+        val parts = uri.pathSegments
+        val id = when (uri.host?.lowercase(Locale.ROOT)) {
+            "youtu.be" -> parts.firstOrNull()
+            "youtube.com", "www.youtube.com", "m.youtube.com" -> when (parts.firstOrNull()) {
+                "watch" -> uri.getQueryParameter("v")
+                "shorts", "live", "embed" -> parts.getOrNull(1)
+                else -> null
+            }
+            else -> null
+        }
+        if (id == null || !YOUTUBE_VIDEO_ID.matches(id)) return false
+        val launch = Intent(Intent.ACTION_VIEW, uri)
+            .setPackage(player)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return tryStart(launch, zoomFromFocus())
     }
 
     private fun loadPoster(v: ImageView, uri: String?) {
@@ -4346,7 +4393,7 @@ class MainActivity : Activity() {
         /** Settings groups: name, a hint of what's in it, and its settings (positions in renderSettings' list) in show order. */
         val SETTINGS_GROUPS = listOf(
             Triple(R.string.look, R.string.look_hint, listOf(LANG_ROW, 1, 2, 3, 4, 5)),
-            Triple(R.string.home_screen, R.string.home_screen_hint, listOf(ROWS_ROW, 0, 22, HOME_MUSIC_ROW, BAR_DATES_ROW, 6, 7, 8, 9)),
+            Triple(R.string.home_screen, R.string.home_screen_hint, listOf(ROWS_ROW, 0, 22, HOME_MUSIC_ROW, BAR_DATES_ROW, 6, 7, 8, 9, YOUTUBE_PLAYER_ROW)),
             Triple(R.string.row_continue, R.string.continue_hint, listOf(PER_APP_ROW, 11, 10)),
             Triple(R.string.weather, R.string.weather_hint, listOf(12, 13, 14)),
             Triple(R.string.screensaver, R.string.screensaver_hint, listOf(15, DATES_ROW, MUSIC_ROW, 16, START_ROW, SLEEP_ROW, 17)),
@@ -4359,6 +4406,7 @@ class MainActivity : Activity() {
         const val REMOTE_ROW = 33
         const val PER_APP_ROW = 34
         const val SMOOTH_VOLUME_ROW = 35
+        const val YOUTUBE_PLAYER_ROW = 36
         const val ABOUT_ROW = 100 // never an index into renderSettings' list: settingsHome opens about() instead
         /** Each language by its own name; "" (the TV's language) is added in front where they're listed. */
         val LANGUAGES = linkedMapOf("en" to "English", "fr" to "Français", "fa" to "فارسی")
@@ -4420,6 +4468,7 @@ class MainActivity : Activity() {
         const val FOCUS_ROOM = 14 // dp round a row's items for the focused one's lift and ring (11 dp)
         const val EAGER_POSTERS = 6 // card pictures loaded per row up front (a screenful); the rest as focus nears
         // Apps with their own home rows (what they publish to the TV home screen).
+        val YOUTUBE_VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
         val YOUTUBE = setOf("com.google.android.youtube.tv", "io.gh.reisxd.tizentube.cobalt")
         val NAMA = setOf("com.nama30.tv", "com.tv30namarn")
         val SPOTIFY = setOf("com.spotify.tv.android")
