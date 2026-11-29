@@ -47,7 +47,7 @@ By sending a pull request you agree that your contribution is licensed under the
 
 ## Translations
 
-Not open yet. Almost all of Koolest's text lives in the Kotlin code, and `strings.xml` holds a single string, so there is nothing to translate by file. If you'd like to help move the text out first, open an issue.
+Open an issue to propose a new language. Translations live in `app/src/main/res/values-<language>/strings.xml`. Match the default resources and keep format placeholders and locale-specific plurals.
 
 ## Reporting bugs
 

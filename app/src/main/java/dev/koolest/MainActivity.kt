@@ -93,7 +93,7 @@ internal fun prefersDark(prefs: SharedPreferences) = when (prefs.getString("them
 }
 
 /**
- * [base] in the language picked in settings ("lang": "en", "fr", "fa", or "" to follow the TV); shared with the
+ * [base] in the language picked in settings ("lang": "en", "fr", "fa", "ru", or "" to follow the TV); shared with the
  * Gallery screensaver. The default locale follows too: dates (TextClock, the screensaver's) and %d use it.
  */
 internal fun localized(base: Context): Context {
@@ -4361,7 +4361,7 @@ class MainActivity : Activity() {
         const val SMOOTH_VOLUME_ROW = 35
         const val ABOUT_ROW = 100 // never an index into renderSettings' list: settingsHome opens about() instead
         /** Each language by its own name; "" (the TV's language) is added in front where they're listed. */
-        val LANGUAGES = linkedMapOf("en" to "English", "fr" to "Français", "fa" to "فارسی")
+        val LANGUAGES = linkedMapOf("en" to "English", "fr" to "Français", "fa" to "فارسی", "ru" to "Русский")
         const val ADB_SETUP_ROW = 24
         const val ONLY_LAUNCHER_ROW = 25
         const val DATES_ROW = 26

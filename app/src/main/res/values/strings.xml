@@ -335,4 +335,8 @@
     <string name="smooth_volume_warning">Holding Volume will change it smoothly. In return:\n\n• Home takes about a second: the TV\'s own home screen shows first, then Koolest.\n• Remote buttons set to work everywhere only work inside Koolest.\n\nTurn it off again to get instant Home back.</string>
     <string name="smooth_volume_turn_on">Turn on</string>
     <string name="smooth_volume_keep_off">Keep it off</string>
+    <string name="app_name">Koolest TV Launcher</string>
+    <string name="dream_name">Gallery</string>
+    <string name="media_listener_name">Koolest now playing</string>
+    <string name="home_service_name">Koolest: Home button</string>
 </resources>

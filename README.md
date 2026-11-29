@@ -3,7 +3,7 @@
 <h1 align="center">Koolest TV Launcher</h1>
 
 <p align="center">
-  A fast, ad-free home screen for Android TV and Google TV on any brand, in the look of Glass design, iOS style app. In English, French and Persian.
+  A fast, ad-free home screen for Android TV and Google TV on any brand, in the look of Glass design, iOS style app. In English, French, Persian and Russian.
 </p>
 
 <p align="center">
@@ -33,7 +33,7 @@ Koolest replaces the stock home screen with what you actually use: your apps, yo
 - **Liquid Glass design, iOS 26 style.** The menu, the top bar and settings are glass edged with light, and the menu and top bar show what passes behind them as it moves; settings opens as a floating card from its button while the home screen blurs behind it, and a focused poster catches a sweep of light as on Apple TV. Light mode is a soft white that doesn't glare in a dark room, with glass panes lifted on soft shadows.
 - **A taskbar menu.** Search, Home, your pinned apps and consoles, then All apps, in three groups. Add, remove and reorder the pins in settings.
 - **All apps, sorted your way.** Home order, A–Z, most used, recently used or recently installed, picked from an iOS-style segmented control.
-- **English, French and Persian.** Persian lays the whole home screen out right to left. Follow the TV's language or pick one in **Settings → Look → Language**; app names and inputs follow it too, using each app's own translation and the names you gave your inputs in the TV's settings.
+- **English, French, Persian and Russian.** Persian lays the whole home screen out right to left. Follow the TV's language or pick one in **Settings → Look → Language**; app names and inputs follow it too, using each app's own translation and the names you gave your inputs in the TV's settings.
 - **Any Android TV brand.** Google TV and Android TV from any maker, Android 8 to Android 16. Koolest works around whichever launcher the TV ships, not only Google TV's.
 - **Motion.** Focused cards grow and lift, rows glide into place and the background crossfades to the focused item's art. A row starts over from its first item each time you come back to it.
 - **Simple settings.** Short groups: Look, Home screen, Continue watching, Weather, Screensaver, This TV, Remote buttons and About.
