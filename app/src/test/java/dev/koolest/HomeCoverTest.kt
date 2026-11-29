@@ -32,4 +32,11 @@ class HomeCoverTest {
         assertFalse(HomeOverride.covers("com.netflix.ninja", "x", stock, others))
         assertFalse(HomeOverride.covers(null, null, stock, others))
     }
+
+    @Test fun aStockLaunchersRecentAppsStayOpen() {
+        val launcher = "com.google.android.apps.nexuslauncher"
+        val stockHomes = stock + launcher
+        assertTrue(HomeOverride.covers(launcher, "$launcher.NexusLauncherActivity", stockHomes, others))
+        assertFalse(HomeOverride.covers(launcher, "com.android.quickstep.RecentsActivity", stockHomes, others))
+    }
 }
