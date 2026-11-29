@@ -85,7 +85,26 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import org.json.JSONObject
 
-/** Light/dark from the launcher's theme setting; shared with the Gallery screensaver. */
+private enum class AppearanceStyle(
+    val setting: String,
+    val label: Int,
+    val dark: Boolean?,
+    val solidStage: Boolean = false,
+) {
+    GLASS("glass", R.string.style_glass, null),
+    GRAPHITE("graphite", R.string.style_graphite, true),
+    BLACK("black", R.string.style_black, true, solidStage = true),
+    LIGHT("soft_light", R.string.style_soft_light, false, solidStage = true);
+
+    companion object {
+        const val PREF = "appearance_style"
+        fun saved(prefs: SharedPreferences): AppearanceStyle =
+            entries.firstOrNull { it.setting == prefs.getString(PREF, null) } ?: GLASS
+    }
+}
+
+
+/** Light/dark from the launcher’s theme setting, shared with Gallery. */
 internal fun prefersDark(prefs: SharedPreferences) = when (prefs.getString("theme", "light")) {
     "dark" -> true
     "auto" -> Calendar.getInstance().get(Calendar.HOUR_OF_DAY) !in 7..18
@@ -251,6 +270,7 @@ class MainActivity : Activity() {
     private var editing = false
     private var grabbed: View? = null
     private var holdFired = false
+    private val appearance by lazy { AppearanceStyle.saved(prefs) }
     private var dark = false
     private var fg = Color.BLACK
     private var ground = Color.WHITE
@@ -322,7 +342,7 @@ class MainActivity : Activity() {
         // Some TVs (the TCL) don't take the direction from a language set in-app: give it to the window outright.
         window.decorView.layoutDirection = resources.configuration.layoutDirection
         setContentView(R.layout.activity_main)
-        if (Build.VERSION.SDK_INT >= 29) {
+        if (appearance == AppearanceStyle.GLASS && Build.VERSION.SDK_INT >= 29) {
             // Drawn into its own quarter-size layer, scaled back up smoothly by the glass: the softening. One GPU pass;
             // a blur effect took four or five on the TCL, each a render-target switch its tiled GPU pays dearly for.
             backdrop.live?.setUseCompositingLayer(true, null)
@@ -433,7 +453,7 @@ class MainActivity : Activity() {
         ui.post(wallpaperTick)
         ui.removeCallbacks(musicTick)
         ui.post(musicTick)
-        if (railOpen) ui.post(snapTick) // the menu's glass, stopped while away
+        if (railOpen && appearance == AppearanceStyle.GLASS && backdrop.live == null) ui.post(snapTick) // the menu's glass, stopped while away
         // Gallery chosen but its paintings missing (updated from a version that bundled them): fetch them.
         if (galleryOn() && photoScreensaver() == null && !paintingsReady(this)) downloadPaintings {}
         checkUpdate(force = false)
@@ -723,7 +743,7 @@ class MainActivity : Activity() {
 
     // ---------- theme ----------
 
-    private fun wantDark() = prefersDark(prefs)
+    private fun wantDark() = appearance.dark ?: prefersDark(prefs)
 
     private fun applyTheme() {
         dark = wantDark()
@@ -732,11 +752,32 @@ class MainActivity : Activity() {
         focusFill = if (dark) Color.WHITE else 0xFF16181E.toInt()
         focusInk = if (dark) 0xFF0B0C10.toInt() else Color.WHITE
         cardRest = if (dark) intArrayOf(0xFF161922.toInt(), 0xFF161922.toInt()) else intArrayOf(0xD9EFF0F2.toInt(), 0xD9E4E5E8.toInt())
-        cardLit = intArrayOf(focusFill, focusFill)
         // Must match the colour each wallpaper fades into, or the bottom edge shows a seam
         // (the dark one ends at ~#0F1014, which is 30nama's bg-1). Light is a soft white, not paper white: a white
         // screen glares across a dark living room.
         ground = if (dark) 0xFF0E1016.toInt() else 0xFFE3E4E6.toInt()
+        when (appearance) {
+            AppearanceStyle.GLASS -> Unit
+            AppearanceStyle.GRAPHITE -> {
+                fg = 0xFFF1F3F7.toInt()
+                focusFill = 0xFFA9CEF5.toInt()
+                focusInk = 0xFF141C26.toInt()
+                cardRest = intArrayOf(0xFF222733.toInt(), 0xFF222733.toInt())
+            }
+            AppearanceStyle.BLACK -> {
+                ground = Color.BLACK
+                fg = 0xFFF5F5F5.toInt()
+                cardRest = intArrayOf(0xFF131314.toInt(), 0xFF131314.toInt())
+            }
+            AppearanceStyle.LIGHT -> {
+                ground = 0xFFEDE5D9.toInt()
+                fg = 0xFF292B27.toInt()
+                focusFill = 0xFF34574E.toInt()
+                focusInk = Color.WHITE
+                cardRest = intArrayOf(0xFFF4EEE4.toInt(), 0xFFF4EEE4.toInt())
+            }
+        }
+        cardLit = intArrayOf(focusFill, focusFill)
         // The ground colour is the window's background, not the root's too (one full-screen layer instead of two).
         // Keep the window's: without one, Android composites the screen the slow way and frames drop further.
         window.setBackgroundDrawable(ColorDrawable(ground))
@@ -744,9 +785,11 @@ class MainActivity : Activity() {
         allApps.setBackgroundColor(ground)
         // The top bar's capsule: smoky grey glass with a light hairline edge in dark, frosted white in light.
         backdrop.panes.clear() // the panes are made again below, in this theme
-        findViewById<View>(R.id.topBar).background = glass(dp(22), if (dark) 0x404A4D57 else 0x52FAFAFB, frosted = true)
+        findViewById<View>(R.id.topBar).background = surface(dp(22), if (dark) 0x404A4D57 else 0x52FAFAFB, frosted = true, navigation = true)
         // The hairlines' 20 % is in their colour, not view alpha: alpha on a filled view draws it offscreen every frame.
-        for (id in intArrayOf(R.id.infoDivider, R.id.iconDivider, R.id.npDivider)) findViewById<View>(id).setBackgroundColor((fg and 0xFFFFFF) or 0x33000000)
+        for (id in intArrayOf(R.id.infoDivider, R.id.iconDivider, R.id.npDivider)) {
+            findViewById<View>(id).setBackgroundColor(if (appearance == AppearanceStyle.BLACK) Color.TRANSPARENT else (fg and 0xFFFFFF) or 0x33000000)
+        }
         for (id in intArrayOf(R.id.clock, R.id.date, R.id.wxTemp, R.id.wxDesc, R.id.appsTitle, R.id.allAppsTitle,
             R.id.shelfTitle, R.id.shelfMeta, R.id.shelfPlot, R.id.npTitle, R.id.npArtist, R.id.faDate)) {
             findViewById<TextView>(id).setTextColor(fg)
@@ -764,25 +807,27 @@ class MainActivity : Activity() {
         }
         // The scrims as live gradients were most of the TCL GPU's time per frame (25 ms of it; 8 ms without them).
         // Painted once into a screen-sized picture instead, dithered like the wallpaper fades, which then takes over.
-        val scrim = findViewById<View>(R.id.stageScrim).apply { background = stageScrims(ground) }
-        val scrimGround = ground
-        @Suppress("DEPRECATION")
-        val painted = stageScrims(ground).apply { setDither(true) }
-        io.execute {
-            val m = resources.displayMetrics
-            val bmp = try {
-                Bitmap.createBitmap(m.widthPixels, m.heightPixels, Bitmap.Config.ARGB_8888)
-            } catch (e: OutOfMemoryError) {
-                return@execute // the gradients stay
+        if (appearance != AppearanceStyle.BLACK) {
+            val scrim = findViewById<View>(R.id.stageScrim).apply { background = stageScrims(ground) }
+            val scrimGround = ground
+            @Suppress("DEPRECATION")
+            val painted = stageScrims(ground).apply { setDither(true) }
+            io.execute {
+                val m = resources.displayMetrics
+                val bmp = try {
+                    Bitmap.createBitmap(m.widthPixels, m.heightPixels, Bitmap.Config.ARGB_8888)
+                } catch (e: OutOfMemoryError) {
+                    return@execute // the gradients stay
+                }
+                painted.setBounds(0, 0, bmp.width, bmp.height)
+                painted.draw(Canvas(bmp))
+                ui.post { if (ground == scrimGround) scrim.background = BitmapDrawable(resources, bmp) else bmp.recycle() }
             }
-            painted.setBounds(0, 0, bmp.width, bmp.height)
-            painted.draw(Canvas(bmp))
-            ui.post { if (ground == scrimGround) scrim.background = BitmapDrawable(resources, bmp) else bmp.recycle() }
         }
         // The menu: clear frosted glass (a faint white veil) round the icons at rest; open, a card of the same height,
         // a little denser so the labels read, over the dimmed screen.
-        findViewById<View>(R.id.railRest).background = glass(dp(26), if (dark) 0x1FFFFFFF else 0x3DFAFAFB, frosted = true, inMenu = true)
-        findViewById<View>(R.id.railPanel).background = glass(dp(26), if (dark) 0x8C1C1E24.toInt() else 0x99F7F7F8.toInt(), frosted = true, inMenu = true)
+        findViewById<View>(R.id.railRest).background = surface(dp(26), if (dark) 0x1FFFFFFF else 0x3DFAFAFB, frosted = true, navigation = true, inMenu = true)
+        findViewById<View>(R.id.railPanel).background = surface(dp(26), if (dark) 0x8C1C1E24.toInt() else 0x99F7F7F8.toInt(), frosted = true, navigation = true, inMenu = true)
         // Under an open menu the screen dims, as under an iOS sheet: toward the ground in dark, toward black in light,
         // where fading toward white washed the screen out.
         findViewById<View>(R.id.railDim).setBackgroundColor(if (dark) ground else Color.BLACK)
@@ -790,7 +835,7 @@ class MainActivity : Activity() {
         // light glass visible at all, white on a light screen; in dark the rim does that and a shadow would vanish.
         // Not the menu: its glass is a sibling behind the icons, and elevation would lift it over them.
         for (id in intArrayOf(R.id.topBar, R.id.settingsPanel)) findViewById<View>(id).apply {
-            elevation = if (dark) 0f else dp(10).toFloat()
+            elevation = if (dark) 0f else dp(if (appearance == AppearanceStyle.GLASS) 10 else 4).toFloat()
             if (Build.VERSION.SDK_INT >= 28) {
                 outlineAmbientShadowColor = 0x40000000
                 outlineSpotShadowColor = 0x59000000
@@ -798,16 +843,30 @@ class MainActivity : Activity() {
         }
     }
 
-    /** A rounded Liquid Glass surface for the navigation layer (see [LiquidGlass]); [frosted] shows the screen behind. */
-    private fun glass(radius: Int, fill: Int, frosted: Boolean = false, inMenu: Boolean = false) =
-        LiquidGlass(radius.toFloat(), fill, dark, resources.displayMetrics.density, if (frosted) backdrop else null, inMenu)
+    private fun surface(radius: Int, glassFill: Int, frosted: Boolean = false, navigation: Boolean = false, inMenu: Boolean = false): Drawable {
+        if (appearance == AppearanceStyle.GLASS) {
+            return LiquidGlass(radius.toFloat(), glassFill, dark, resources.displayMetrics.density, if (frosted) backdrop else null, inMenu)
+        }
+        if (navigation && appearance == AppearanceStyle.BLACK) return ColorDrawable(Color.TRANSPARENT)
+        val (fill, edge) = when (appearance) {
+            AppearanceStyle.GRAPHITE -> 0xFF252A34.toInt() to 0xFF3C4656.toInt()
+            AppearanceStyle.BLACK -> 0xFF141416.toInt() to 0xFF323236.toInt()
+            AppearanceStyle.LIGHT -> 0xFFF7F1E7.toInt() to 0xFFD5C9BA.toInt()
+            AppearanceStyle.GLASS -> error("Glass is handled above")
+        }
+        return GradientDrawable().apply {
+            cornerRadius = radius * 0.58f
+            setColor(fill)
+            setStroke(dp(1).coerceAtLeast(1), edge)
+        }
+    }
 
     private val backdrop = Backdrop()
     private var wallpaperBmp: Bitmap? = null
 
     /** Rebuilds what the floating glass shows through it: [picture] (the art or the wallpaper) under the scrims. */
     private fun updateBackdrop(picture: Bitmap?) {
-        if (backdrop.live != null) return // Android 10+ records the real screen every frame instead
+        if (appearance != AppearanceStyle.GLASS || backdrop.live != null) return
         val m = resources.displayMetrics
         val scrims = stageScrims(ground)
         io.execute {
@@ -902,7 +961,7 @@ class MainActivity : Activity() {
     private fun loadWallpaper() {
         val view = findViewById<ImageView>(R.id.wallpaper)
         val choice = currentWallpaper()
-        if (choice.startsWith("plain:")) return view.setImageDrawable(ColorDrawable(ground))
+        if (appearance.solidStage || choice.startsWith("plain:")) return view.setImageDrawable(ColorDrawable(ground))
         val fallback = defaultWallpaper(dark)
         io.execute {
             // OutOfMemoryError isn't an Exception: a photo too big for this TV falls back like a broken one.
@@ -1063,6 +1122,7 @@ class MainActivity : Activity() {
     /** While the home screen shows, a folder wallpaper moves on to its next photo when its time is up. */
     private val wallpaperTick = object : Runnable {
         override fun run() {
+            if (appearance.solidStage) return
             val every = photoEvery() * 60_000L
             if (!currentWallpaper().startsWith("folder:") && currentWallpaper() != UNSPLASH) return
             val wait = prefs.getLong(photoAtKey(), 0) + every - System.currentTimeMillis()
@@ -1222,9 +1282,9 @@ class MainActivity : Activity() {
         panelFrom = currentFocus
         // A floating glass card. On Android 12+ the home screen under it is blurred, so the glass is truly frosted
         // and the screen recedes, as iOS does under a sheet; before that, the dimming alone separates them.
-        val frost = Build.VERSION.SDK_INT >= 31
+        val frost = appearance == AppearanceStyle.GLASS && Build.VERSION.SDK_INT >= 31
         val panel = findViewById<View>(R.id.settingsPanel)
-        panel.background = glass(dp(PANEL_RADIUS), if (dark) (if (frost) 0xA61C1E25 else 0xF21C1E25).toInt() else (if (frost) 0xB8F7F7F8 else 0xF5F7F7F8).toInt())
+        panel.background = surface(dp(PANEL_RADIUS), if (dark) (if (frost) 0xA61C1E25 else 0xF21C1E25).toInt() else (if (frost) 0xB8F7F7F8 else 0xF5F7F7F8).toInt())
         findViewById<TextView>(R.id.settingsTitle).setTextColor(fg)
         // One blur on the frame that holds the home screen's layers (and one on All apps): each blurred view is a
         // full-screen offscreen layer composited every frame, and four of them made the TCL drop most frames.
@@ -1378,9 +1438,16 @@ class MainActivity : Activity() {
                 renderSettings(PER_APP_ROW)
             },
             Triple(s(R.string.smooth_volume), toggle(prefs.getBoolean("smooth_volume", false))) { toggleSmoothVolume() },
+            Triple(s(R.string.appearance_style), s(appearance.label)) { pickAppearance() },
         )
         val (name, _, picks) = SETTINGS_GROUPS.first { focus in it.third }
-        showPage(s(name), picks.map { rows[it] }, picks.indexOf(focus), back = { settingsHome(SETTINGS_GROUPS.indexOfFirst { it.first == name }) })
+        val visible = if (name == R.string.look) when (appearance) {
+            AppearanceStyle.GLASS -> picks
+            AppearanceStyle.GRAPHITE -> listOf(APPEARANCE_ROW, LANG_ROW, 3, 4, 5)
+            AppearanceStyle.BLACK, AppearanceStyle.LIGHT -> listOf(APPEARANCE_ROW, LANG_ROW)
+        } else picks
+        showPage(s(name), visible.map { rows[it] }, visible.indexOf(focus).coerceAtLeast(0),
+            back = { settingsHome(SETTINGS_GROUPS.indexOfFirst { it.first == name }) })
     }
 
     /**
@@ -1403,6 +1470,16 @@ class MainActivity : Activity() {
             page(getString(R.string.smooth_volume_keep_off)) { renderSettings(SMOOTH_VOLUME_ROW) },
             page(getString(R.string.smooth_volume_turn_on)) { set(true) },
         ), top = warn) { renderSettings(SMOOTH_VOLUME_ROW) }
+    }
+
+    private fun pickAppearance() {
+        showPage(getString(R.string.appearance_style), AppearanceStyle.entries.map { choice ->
+            page(getString(choice.label), if (choice == appearance) CHOSEN else "") {
+                if (choice == appearance) return@page renderSettings(APPEARANCE_ROW)
+                prefs.edit().putString(AppearanceStyle.PREF, choice.setting).putInt("reopen_row", APPEARANCE_ROW).apply()
+                recreate()
+            }
+        }, appearance.ordinal) { renderSettings(APPEARANCE_ROW) }
     }
 
     /** "" follows the TV's language. Any change rebuilds the screen in the new one, like the theme. */
@@ -2814,7 +2891,7 @@ class MainActivity : Activity() {
 
     private fun openAllApps() {
         val sort = findViewById<LinearLayout>(R.id.allAppsSort)
-        sort.background = glass(dp(18), if (dark) 0x14FFFFFF else 0x14000000) // the segmented control's track
+        sort.background = surface(dp(18), if (dark) 0x14FFFFFF else 0x14000000) // the segmented control's track
         fillSorts(sort)
         fillAllApps()
         allApps.scrollTo(0, 0)
@@ -3978,8 +4055,9 @@ class MainActivity : Activity() {
         // Before Android 10 (no live backdrop): the screen behind keeps moving while the menu is open (rows glide back
         // on Home, art cross-fades), so the glass retakes its view 5 times a second until the menu closes.
         ui.removeCallbacks(snapTick)
-        backdrop.snapshot = if (open && backdrop.live == null) homeSnapshot() else null
-        if (open && backdrop.live == null) ui.postDelayed(snapTick, 200)
+        val snapshot = open && appearance == AppearanceStyle.GLASS && backdrop.live == null
+        backdrop.snapshot = if (snapshot) homeSnapshot() else null
+        if (snapshot) ui.postDelayed(snapTick, 200)
         findViewById<View>(R.id.railPanel).animate().alpha(t).setDuration(240).setInterpolator(EASE_OUT).setUpdateListener(onUiThread).start() // its glass is recorded only while it shows
         findViewById<View>(R.id.railRest).animate().alpha(1 - t).setDuration(240).setInterpolator(EASE_OUT).setUpdateListener(onUiThread).start() // else it shows through the card
         val dim = findViewById<View>(R.id.railDim)
@@ -4090,6 +4168,7 @@ class MainActivity : Activity() {
         Toast.makeText(this, R.string.no_search, Toast.LENGTH_SHORT).show()
     }
     private val shelfTick = Runnable {
+        if (appearance == AppearanceStyle.BLACK) return@Runnable
         val v = shelfFor
         val uri = (v?.getTag(R.id.watchRow) as? Prog)?.image
         // A screen-size copy of the picture when we have one; else the card's own while that one loads.
@@ -4156,7 +4235,9 @@ class MainActivity : Activity() {
         }
         // The art waits for focus to settle, so moving along a row doesn't flash every poster. A card whose picture
         // is still on its way keeps the current art up until it arrives; only items without art (apps) clear it.
-        if (p != null) ui.postDelayed(shelfTick, 280) else showArt(null)
+        if (appearance != AppearanceStyle.BLACK) {
+            if (p != null) ui.postDelayed(shelfTick, 280) else showArt(null)
+        }
     }
 
     /** Cross-fades the billboard art to [art] (no dip to the wallpaper between cards); [swap] sharpens the same picture in place. */
@@ -4345,7 +4426,7 @@ class MainActivity : Activity() {
         const val CITY_ROW = 14 // positions in the settings list (see renderSettings), not where they show
         /** Settings groups: name, a hint of what's in it, and its settings (positions in renderSettings' list) in show order. */
         val SETTINGS_GROUPS = listOf(
-            Triple(R.string.look, R.string.look_hint, listOf(LANG_ROW, 1, 2, 3, 4, 5)),
+            Triple(R.string.look, R.string.look_hint, listOf(APPEARANCE_ROW, LANG_ROW, 1, 2, 3, 4, 5)),
             Triple(R.string.home_screen, R.string.home_screen_hint, listOf(ROWS_ROW, 0, 22, HOME_MUSIC_ROW, BAR_DATES_ROW, 6, 7, 8, 9)),
             Triple(R.string.row_continue, R.string.continue_hint, listOf(PER_APP_ROW, 11, 10)),
             Triple(R.string.weather, R.string.weather_hint, listOf(12, 13, 14)),
@@ -4359,6 +4440,7 @@ class MainActivity : Activity() {
         const val REMOTE_ROW = 33
         const val PER_APP_ROW = 34
         const val SMOOTH_VOLUME_ROW = 35
+        const val APPEARANCE_ROW = 36
         const val ABOUT_ROW = 100 // never an index into renderSettings' list: settingsHome opens about() instead
         /** Each language by its own name; "" (the TV's language) is added in front where they're listed. */
         val LANGUAGES = linkedMapOf("en" to "English", "fr" to "Français", "fa" to "فارسی")
@@ -4382,7 +4464,7 @@ class MainActivity : Activity() {
         val SETTING_ICONS = mapOf(
             R.string.look to R.drawable.ic_s_palette, R.string.home_screen to R.drawable.rail_home, R.string.row_continue to R.drawable.ic_s_history,
             R.string.weather to R.drawable.ic_s_sunny, R.string.screensaver to R.drawable.ic_s_image, R.string.this_tv to R.drawable.ic_s_tv,
-            R.string.language to R.drawable.ic_s_text,
+            R.string.language to R.drawable.ic_s_text, R.string.appearance_style to R.drawable.ic_s_palette,
             R.string.theme to R.drawable.ic_s_theme, R.string.light_wallpaper to R.drawable.ic_s_image, R.string.dark_wallpaper to R.drawable.ic_s_image,
             R.string.soften_photos to R.drawable.ic_s_gradient, R.string.photo_changes to R.drawable.ic_s_timer, R.string.rows to R.drawable.ic_s_rows,
             R.string.rearrange_apps to R.drawable.ic_s_move, R.string.menu_apps to R.drawable.ic_s_menu, R.string.app_order to R.drawable.ic_s_sort,
