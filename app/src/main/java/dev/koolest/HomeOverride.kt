@@ -61,6 +61,8 @@ class HomeOverride : AccessibilityService() {
 
     override fun onKeyEvent(e: KeyEvent): Boolean {
         if (e.keyCode != KeyEvent.KEYCODE_HOME) return remoteKey(e)
+        // Google TV needs the Home workaround. On other platforms, let Android and remote remappers handle the entire gesture.
+        if (GOOGLE_TV !in stock) return false
         // Decided on release, by how long it was held: this TV's remote doesn't reliably send key repeats.
         if (e.action == KeyEvent.ACTION_UP && !e.isCanceled) {
             if (e.eventTime - e.downTime < LONG_PRESS_MS) goHome() else performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
@@ -126,14 +128,15 @@ class HomeOverride : AccessibilityService() {
         private const val GOOGLE_TV = "com.google.android.apps.tv.launcherx"
 
         /**
-         * Whether a window of the TV's own launcher should be covered by Koolest: all of them but a dashboard (held
-         * Home). Google TV's launcher also shows sign-in, profile and other screens, which a notice can open; those
+         * Whether to cover a window of the TV's own launcher. The dashboard and task switcher may belong to that
+         * same package, so leave those windows alone. Google TV can also show sign-in, profile and other screens; those
          * ([googleOthers]: its activities that don't answer Home) are left alone. Anything unrecognised is still
          * covered, so a home screen reported under another name keeps working.
          */
         fun covers(pkg: String?, cls: String?, stock: Set<String>, googleOthers: Set<String>) = when {
             pkg == null || pkg !in stock -> false
             cls?.contains("dashboard", ignoreCase = true) == true -> false
+            cls?.contains("recents", ignoreCase = true) == true -> false
             pkg == GOOGLE_TV && cls in googleOthers -> false
             else -> true
         }
