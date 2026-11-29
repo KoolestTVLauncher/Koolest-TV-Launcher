@@ -2045,16 +2045,20 @@ class MainActivity : Activity() {
         val sheen = Sheen(radius)
         frame.foreground = android.graphics.drawable.LayerDrawable(arrayOf(android.graphics.drawable.InsetDrawable(ring, -dp(5)), sheen))
         val sweep = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-            startDelay = 120 // once the lift is under way
             duration = 700
             interpolator = PathInterpolator(.45f, 0f, .3f, 1f) // even in and out: no long crawl at the end
             addUpdateListener { sheen.progress = it.animatedValue as Float }
         }
+        val sweepAfterFocus = Runnable {
+            if (frame.isShown && android.animation.ValueAnimator.areAnimatorsEnabled()) sweep.start()
+        }
         return { focused ->
             ring.alpha = if (focused) 255 else 0
+            frame.removeCallbacks(sweepAfterFocus)
             sweep.cancel()
             sheen.progress = 0f
-            if (focused && android.animation.ValueAnimator.areAnimatorsEnabled()) sweep.start() // not with animations off (reduced motion)
+            // A quick pass over several items should not restart the sheen on each one.
+            if (focused) frame.postDelayed(sweepAfterFocus, 220)
             frame.animate().scaleX(if (focused) lift else 1f).scaleY(if (focused) lift else 1f)
                 .translationZ(if (focused) dp(18).toFloat() else 0f).setDuration(220).setInterpolator(EASE_OUT).start()
         }
@@ -4150,9 +4154,9 @@ class MainActivity : Activity() {
                 text = p?.plot.orEmpty()
                 visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
             }
-            shelf.alpha = 0f
-            shelf.translationY = dp(10).toFloat()
-            shelf.animate().alpha(1f).translationY(0f).setDuration(320).setInterpolator(EMPH).setUpdateListener(onUiThread).start()
+            shelf.animate().cancel()
+            if (shelf.alpha == 0f) shelf.translationY = dp(10).toFloat()
+            shelf.animate().alpha(1f).translationY(0f).setDuration(250).setInterpolator(EMPH).setUpdateListener(onUiThread).start()
         }
         // The art waits for focus to settle, so moving along a row doesn't flash every poster. A card whose picture
         // is still on its way keeps the current art up until it arrives; only items without art (apps) clear it.
@@ -4172,12 +4176,13 @@ class MainActivity : Activity() {
         // still stop that fade-out and bring it back up below. Returning early here left the wallpaper showing.
         if ((now as? CenterCrop)?.bitmap !== art) {
             val next = CenterCrop(art)
-            if (swap || now == null || hero.alpha == 0f) {
+            if (swap || now == null || hero.alpha == 0f || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
                 hero.setImageDrawable(next)
             } else {
                 hero.setImageDrawable(android.graphics.drawable.TransitionDrawable(arrayOf(now, next)).apply {
-                    isCrossFadeEnabled = true
-                    startTransition(360)
+                    // Keep the old artwork opaque while fading the replacement above it.
+                    isCrossFadeEnabled = false
+                    startTransition(280)
                 })
             }
         }
