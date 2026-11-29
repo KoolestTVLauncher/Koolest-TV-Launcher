@@ -336,4 +336,9 @@
     <string name="smooth_volume_warning">با نگه داشتن دکمه‌ی صدا، صدا پیوسته تغییر می‌کند. در عوض:\n\n• دکمه‌ی Home حدود یک ثانیه طول می‌کشد: اول صفحه‌ی اصلی خود تلویزیون نشان داده می‌شود، بعد Koolest.\n• دکمه‌های ریموتی که برای کار در همه‌جا تنظیم شده‌اند فقط داخل Koolest کار می‌کنند.\n\nبرای برگشتن Home فوری، آن را خاموش کنید.</string>
     <string name="smooth_volume_turn_on">روشن کن</string>
     <string name="smooth_volume_keep_off">خاموش بماند</string>
+    <string name="appearance_style">سبک</string>
+    <string name="style_glass">شیشه مایع</string>
+    <string name="style_graphite">گرافیت مات</string>
+    <string name="style_black">مشکی مینیمال</string>
+    <string name="style_soft_light">روشن ملایم</string>
 </resources>

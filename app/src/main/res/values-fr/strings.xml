@@ -335,4 +335,9 @@
     <string name="smooth_volume_warning">Maintenir Volume le changera en continu. En échange :\n\n• Accueil prend environ une seconde : l’écran d’accueil de la télé s’affiche d’abord, puis Koolest.\n• Les boutons de la télécommande réglés pour fonctionner partout ne marchent que dans Koolest.\n\nDésactivez-le pour retrouver un Accueil instantané.</string>
     <string name="smooth_volume_turn_on">Activer</string>
     <string name="smooth_volume_keep_off">Laisser désactivé</string>
+    <string name="appearance_style">Style</string>
+    <string name="style_glass">Liquid Glass</string>
+    <string name="style_graphite">Graphite mat</string>
+    <string name="style_black">Noir minimal</string>
+    <string name="style_soft_light">Clair doux</string>
 </resources>
