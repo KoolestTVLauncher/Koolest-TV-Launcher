@@ -96,6 +96,17 @@
             </intent-filter>
         </activity>
 
+        <activity-alias
+            android:name=".AllApps"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:label="@string/all_apps">
+            <intent-filter>
+                <action android:name="android.intent.action.ALL_APPS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- The downloaded update, for the TV's own installer where Android's confirm screen is missing. -->
         <provider
             android:name=".UpdateFile"
