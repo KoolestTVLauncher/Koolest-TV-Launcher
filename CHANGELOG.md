@@ -4,6 +4,8 @@ All notable changes to Koolest TV Launcher. The full notes for each version are 
 
 ## [Unreleased]
 
+- Remote button mappers can open Koolest’s All apps screen directly.
+
 ## [2.7.0] - 2026-11-11
 
 - Apps with several home-screen channels (SmartTube's Subscriptions, Recommendations, History) get a row per channel, named "App · Channel". Settings → Home screen → Rows → the app → Channels turns each one on or off; channels the TV hides start off. The rows move together with the app, or on their own with Move channels separately (#19).

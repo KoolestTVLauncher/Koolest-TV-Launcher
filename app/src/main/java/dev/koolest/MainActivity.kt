@@ -379,7 +379,9 @@ class MainActivity : Activity() {
         }
 
         val reopen = prefs.getInt("reopen_row", -1) // a theme or language change rebuilt the screen
-        if (reopen >= 0) {
+        if (opensAllApps(intent)) {
+            ui.post { showAllApps() }
+        } else if (reopen >= 0) {
             prefs.edit().remove("reopen_row").apply()
             ui.post { openLauncherSettings(focus = reopen) }
         } else if (!homeServiceOn() && !prefs.getBoolean("setup_shown", false)) {
@@ -686,8 +688,18 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == UPDATE_STATUS) return installStatus(intent)
+        if (opensAllApps(intent)) return showAllApps()
         if (intent.getBooleanExtra(RemoteKeys.EXTRA, false)) return RemoteKeys.takePending()?.let { runKeyAction(it) } ?: Unit
         backToRows()
+    }
+
+    private fun opensAllApps(intent: Intent): Boolean =
+        intent.action == Intent.ACTION_ALL_APPS || intent.component?.className == "dev.koolest.AllApps"
+
+    private fun showAllApps() {
+        if (allApps.visibility == View.VISIBLE) return
+        backToRows()
+        openAllApps()
     }
 
     /** Close whatever is open (editing, settings, All apps) and focus the first row. */
@@ -1776,6 +1788,11 @@ class MainActivity : Activity() {
                 apps = list
                 APPS = list
                 renderApps()
+                // The first launch can open the grid before app discovery finishes.
+                if (allApps.visibility == View.VISIBLE && allAppsGrid.childCount == 0) {
+                    fillAllApps()
+                    allAppsGrid.getChildAt(0)?.requestFocus()
+                }
             }
         }
     }
@@ -2284,7 +2301,7 @@ class MainActivity : Activity() {
         when (m.action) {
             RemoteKeys.APP -> apps.firstOrNull { it.pkg == m.arg }?.let { launch(it) }
             RemoteKeys.MENU -> if (!editing && settingsScrim.visibility != View.VISIBLE) currentFocus?.let { onHold(it) }
-            RemoteKeys.ALL_APPS -> if (allApps.visibility != View.VISIBLE) { backToRows(); openAllApps() }
+            RemoteKeys.ALL_APPS -> showAllApps()
             RemoteKeys.HOME -> backToRows()
             RemoteKeys.SEARCH -> search()
             RemoteKeys.SETTINGS -> if (settingsScrim.visibility != View.VISIBLE) unlock { openLauncherSettings() }
